@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Haiku Musik</title>
+<meta name="description" content="Band oder Song eintippen und kostenlos hören, ohne Werbung und ohne Abo.">
+<meta name="theme-color" content="#1B2A4A">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;700&display=swap">
+<style>
+/* Layout: one column, search on top, results in the middle, big player fixed at the bottom. */
+:root{
+  --bg:#F2F4F8; --surface:#FFFFFF; --ink:#141C2E; --muted:#5A6378; --line:#DCE1EA;
+  --night:#1B2A4A; --amber:#FFB547; --amber-ink:#3A2600; --focus:#2F6BFF;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0F1626; --surface:#18223A; --ink:#EEF1F7; --muted:#A3ADC2; --line:#2A3654; color-scheme:dark; }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--ink); font:18px/1.45 var(--body);
+  padding-bottom:calc(190px + env(safe-area-inset-bottom,0px));
+  -webkit-tap-highlight-color:transparent;
+}
+.wrap{max-width:720px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{background:var(--night);color:#fff;padding-top:calc(env(safe-area-inset-top,0px) + 22px);padding-bottom:26px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.brand img{width:40px;height:40px;border-radius:10px}
+h1{font:800 30px/1 var(--display);margin:0;letter-spacing:-.01em}
+.brand small{display:block;font:500 14px/1.2 var(--body);color:#C9D2E6;margin-top:4px}
+form{display:flex;gap:10px}
+#q{
+  flex:1;min-width:0;font:500 20px var(--body);padding:16px 18px;border-radius:14px;border:0;
+  background:#fff;color:#141C2E;
+}
+#q::placeholder{color:#7A8398}
+button{font-family:var(--body);cursor:pointer}
+.go{
+  border:0;border-radius:14px;padding:0 22px;font:700 19px var(--body);
+  background:var(--amber);color:var(--amber-ink);
+}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.examples button{
+  background:transparent;color:#DCE3F2;border:1px solid #3B4D75;border-radius:999px;
+  padding:7px 14px;font:500 15px var(--body);
+}
+main{padding-block:20px}
+.status{color:var(--muted);margin:4px 0 18px;min-height:1.4em}
+section.group{margin-bottom:26px}
+section.group[hidden]{display:none}
+h2{font:700 21px/1.2 var(--display);margin:0 0 4px}
+.hint{color:var(--muted);font-size:15px;margin:0 0 12px}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{
+  display:flex;align-items:center;gap:14px;width:100%;text-align:left;
+  background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;
+  padding:12px 14px;min-height:68px;
+}
+.item:active{transform:scale(.99)}
+.item.playing{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber) inset}
+.thumb{
+  flex:none;width:48px;height:48px;border-radius:10px;background:var(--night);
+  display:grid;place-items:center;color:var(--amber);font:800 18px var(--display);overflow:hidden
+}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.meta{min-width:0;flex:1}
+.t{font-weight:700;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s{color:var(--muted);font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{flex:none;font:700 12px var(--body);letter-spacing:.04em;text-transform:uppercase;padding:4px 8px;border-radius:6px;background:var(--line);color:var(--ink)}
+.badge.full{background:#1F8A5B;color:#fff}
+.badge.live{background:#C2410C;color:#fff}
+.badge.preview{background:var(--amber);color:var(--amber-ink)}
+.more{margin-top:8px;background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:10px 16px;font:500 16px var(--body)}
+.note{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;color:var(--muted);font-size:16px}
+.note strong{color:var(--ink)}
+.note p{margin:0 0 8px}.note p:last-child{margin:0}
+
+/* Player */
+.player{
+  position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--night);color:#fff;
+  padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));padding-top:14px;
+  box-shadow:0 -8px 24px rgba(0,0,0,.18)
+}
+.player .wrap{display:flex;flex-direction:column;gap:10px}
+.now{display:flex;align-items:center;gap:12px;min-width:0}
+.now .thumb{width:52px;height:52px;background:#273B66}
+.now .t{font-size:18px}
+.now .s{color:#C9D2E6}
+.bar{display:flex;align-items:center;gap:10px;font:500 13px var(--body);color:#C9D2E6;font-variant-numeric:tabular-nums}
+#seek{flex:1;accent-color:var(--amber);height:28px}
+.ctrls{display:flex;justify-content:center;align-items:center;gap:22px}
+.ctrls button{background:transparent;border:0;color:#fff;width:56px;height:56px;border-radius:50%;display:grid;place-items:center}
+.ctrls button:disabled{opacity:.35}
+.ctrls .main{width:72px;height:72px;background:var(--amber);color:var(--amber-ink)}
+.ctrls svg{width:30px;height:30px;fill:currentColor}
+.ctrls .main svg{width:36px;height:36px}
+.idle .bar,.idle .ctrls{opacity:.5}
+@media (prefers-reduced-motion:reduce){.item:active{transform:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <img src="icon-192.png" alt="">
+      <div><h1>Haiku</h1><small>Musik suchen und hören. Ohne Werbung, ohne Abo.</small></div>
+    </div>
+    <form id="f" role="search">
+      <input id="q" type="search" placeholder="Band oder Song eintippen" autocomplete="off" enterkeyhint="search" aria-label="Band oder Song">
+      <button class="go" type="submit">Suchen</button>
+    </form>
+    <div class="examples" aria-label="Beispiele">
+      <button type="button" data-q="Grateful Dead">Grateful Dead</button>
+      <button type="button" data-q="Jazz">Jazz</button>
+      <button type="button" data-q="Queen">Queen</button>
+      <button type="button" data-q="Klassik">Klassik</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="status" id="status" aria-live="polite">Tippe oben einen Namen ein und drücke auf Suchen.</p>
+
+  <section class="group" id="g-full" hidden>
+    <h2>Ganze Konzerte und Alben</h2>
+    <p class="hint">Komplett und kostenlos aus dem Internet Archive (Live-Mitschnitte und freie Musik). Antippen spielt alle Stücke nacheinander.</p>
+    <div class="list" id="l-full"></div>
+  </section>
+
+  <section class="group" id="g-radio" hidden>
+    <h2>Radiosender</h2>
+    <p class="hint">Internetradio, das zur Suche passt. Läuft ohne Ende.</p>
+    <div class="list" id="l-radio"></div>
+  </section>
+
+  <section class="group" id="g-prev" hidden>
+    <h2>Hörproben bekannter Songs</h2>
+    <p class="hint">Nur 30 Sekunden pro Song. Ganze bekannte Hits gibt es legal nur bei Bezahl- oder Werbediensten.</p>
+    <div class="list" id="l-prev"></div>
+  </section>
+
+  <div class="note" id="about">
+    <p><strong>Was diese App spielt:</strong> komplette Live-Konzerte und frei verfügbare Musik, Radiosender passend zu Band oder Musikrichtung, und kurze Hörproben von bekannten Songs.</p>
+    <p>Alles ist legal und kostenlos. Ganze Chart-Hits in voller Länge kann keine kostenlose App ohne Werbung legal anbieten.</p>
+  </div>
+</main>
+
+<div class="player idle" id="player">
+  <div class="wrap">
+    <div class="now">
+      <div class="thumb" id="p-thumb">♪</div>
+      <div class="meta"><span class="t" id="p-title">Noch nichts ausgewählt</span><span class="s" id="p-sub">Suche etwas und tippe es an</span></div>
+    </div>
+    <div class="bar"><span id="p-cur">0:00</span><input id="seek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Position im Stück"><span id="p-dur">0:00</span></div>
+    <div class="ctrls">
+      <button id="b-prev" aria-label="Vorheriges Stück" disabled><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+      <button id="b-play" class="main" aria-label="Abspielen" disabled><svg viewBox="0 0 24 24" id="i-play"><path d="M8 5v14l11-7z"/></svg></button>
+      <button id="b-next" aria-label="Nächstes Stück" disabled><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+    </div>
+  </div>
+</div>
+<audio id="audio" preload="none"></audio>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const audio = $('audio');
+const ICON_PLAY = '<path d="M8 5v14l11-7z"/>';
+const ICON_PAUSE = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
+const ICON_LOAD = '<path d="M12 4a8 8 0 1 0 8 8h-2a6 6 0 1 1-6-6z"/>';
+
+let queue = [], idx = -1, activeBtn = null, searchId = 0;
+
+function esc(s){return String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmt(t){ if(!isFinite(t)||t<0) return '0:00'; t=Math.floor(t); const h=Math.floor(t/3600), m=Math.floor(t%3600/60), s=String(t%60).padStart(2,'0'); return h? `${h}:${String(m).padStart(2,'0')}:${s}` : `${m}:${s}`; }
+function first(v){return Array.isArray(v)? v[0] : v}
+function safeHttps(u){ return typeof u==='string' && u.startsWith('https://') ? u : ''; }
+
+function withTimeout(p, ms){ return Promise.race([p, new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]); }
+async function getJSON(url, ms=12000){
+  const r = await withTimeout(fetch(url), ms);
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
+function jsonp(url, ms=10000){
+  return new Promise((resolve,reject)=>{
+    const cb = 'hk_'+Math.random().toString(36).slice(2);
+    const s = document.createElement('script');
+    const done = () => { delete window[cb]; s.remove(); clearTimeout(timer); };
+    const timer = setTimeout(()=>{done(); reject(new Error('timeout'));}, ms);
+    window[cb] = d => { done(); resolve(d); };
+    s.onerror = () => { done(); reject(new Error('load')); };
+    s.src = url + (url.includes('?')?'&':'?') + 'callback=' + cb;
+    document.head.appendChild(s);
+  });
+}
+
+/* ---------- Sources ---------- */
+
+// Internet Archive: Live Music Archive (etree) and netlabel releases, both free to share.
+function iaTerm(q){ return q.replace(/[^\p{L}\p{N}\s'-]/gu,' ').trim().split(/\s+/).filter(Boolean).join(' AND '); }
+async function searchArchive(q){
+  const t = iaTerm(q); if(!t) return [];
+  const query = `(creator:(${t}) OR title:(${t})) AND mediatype:(audio) AND collection:(etree OR netlabels)`;
+  const url = 'https://archive.org/advancedsearch.php?q='+encodeURIComponent(query)+
+    '&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=date&fl[]=collection&sort[]=downloads+desc&rows=15&output=json';
+  const d = await getJSON(url);
+  return (d.response?.docs||[]).map(x=>{
+    const coll = [].concat(x.collection||[]);
+    const live = coll.includes('etree');
+    return { id:x.identifier, title:first(x.title)||x.identifier, creator:first(x.creator)||'', date:(first(x.date)||'').slice(0,10), live };
+  });
+}
+async function archiveTracks(item){
+  const d = await getJSON('https://archive.org/metadata/'+encodeURIComponent(item.id));
+  const files = d.files||[];
+  const pick = f => files.filter(f);
+  let list = pick(f=>/^VBR MP3$/i.test(f.format));
+  if(!list.length) list = pick(f=>/mp3$/i.test(f.name));
+  if(!list.length) list = pick(f=>/^Ogg Vorbis$/i.test(f.format));
+  const num = f => parseInt(f.track,10);
+  list.sort((a,b)=> (num(a)||0)-(num(b)||0) || a.name.localeCompare(b.name, undefined, {numeric:true}));
+  const artist = first(d.metadata?.creator) || item.creator;
+  return list.map(f=>({
+    title: f.title || f.name.replace(/\.[^.]+$/,'').replace(/[_]+/g,' '),
+    sub: artist + (item.title ? ' · ' + item.title : ''),
+    src: 'https://archive.org/download/'+encodeURIComponent(item.id)+'/'+f.name.split('/').map(encodeURIComponent).join('/'),
+    art: 'https://archive.org/services/img/'+encodeURIComponent(item.id),
+    kind:'full'
+  }));
+}
+
+// Radio Browser: community directory of internet radio stations.
+const RADIO_HOSTS = ['de1.api.radio-browser.info','de2.api.radio-browser.info','fi1.api.radio-browser.info','at1.api.radio-browser.info'];
+async function radioFetch(path){
+  let err;
+  for(const h of RADIO_HOSTS){
+    try { return await getJSON('https://'+h+path, 8000); } catch(e){ err=e; }
+  }
+  throw err;
+}
+async function searchRadio(q){
+  const base = '&limit=20&hidebroken=true&order=clickcount&reverse=true';
+  const enc = encodeURIComponent(q.toLowerCase());
+  const [byTag, byName] = await Promise.all([
+    radioFetch('/json/stations/search?tag='+enc+base).catch(()=>null),
+    radioFetch('/json/stations/search?name='+enc+base).catch(()=>null)
+  ]);
+  if(!byTag && !byName) throw new Error('radio offline');
+  const seen = new Set(), out = [];
+  for(const s of [...(byName||[]), ...(byTag||[])]){
+    const src = safeHttps(s.url_resolved) || safeHttps(s.url);
+    if(!src || seen.has(s.stationuuid)) continue;
+    seen.add(s.stationuuid);
+    out.push({ title:(s.name||'Radio').trim(), sub:[s.country, (s.tags||'').split(',').slice(0,3).join(', ')].filter(Boolean).join(' · '),
+      src, art:safeHttps(s.favicon), kind:'radio' });
+    if(out.length>=8) break;
+  }
+  return out;
+}
+
+// iTunes Search: official 30-second previews.
+async function searchPreviews(q){
+  const d = await jsonp('https://itunes.apple.com/search?media=music&entity=song&country=DE&limit=10&term='+encodeURIComponent(q));
+  return (d.results||[]).filter(r=>safeHttps(r.previewUrl)).map(r=>({
+    title:r.trackName, sub:r.artistName+(r.collectionName?' · '+r.collectionName:''),
+    src:r.previewUrl, art:safeHttps(r.artworkUrl100), kind:'preview'
+  }));
+}
+
+/* ---------- Rendering ---------- */
+
+function thumbHTML(art, letter){
+  return art ? `<img src="${esc(art)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(letter)}'))">` : esc(letter);
+}
+function itemBtn({title, sub, art, badge, badgeClass, letter}){
+  const b = document.createElement('button');
+  b.type='button'; b.className='item';
+  b.innerHTML = `<span class="thumb">${thumbHTML(art, letter||'♪')}</span>
+    <span class="meta"><span class="t">${esc(title)}</span><span class="s">${esc(sub)}</span></span>
+    <span class="badge ${badgeClass||''}">${esc(badge)}</span>`;
+  return b;
+}
+function show(groupId, on){ $(groupId).hidden = !on; }
+
+function renderFull(items){
+  const l = $('l-full'); l.innerHTML='';
+  items.slice(0,8).forEach(it=>{
+    const b = itemBtn({ title:it.title, sub:[it.creator, it.date].filter(Boolean).join(' · '),
+      art:'https://archive.org/services/img/'+encodeURIComponent(it.id),
+      badge: it.live?'Live':'Ganz', badgeClass: it.live?'live':'full', letter:'♫' });
+    b.onclick = () => playArchive(it, b);
+    l.appendChild(b);
+  });
+  show('g-full', items.length>0);
+}
+function renderSimple(listId, groupId, items, badge, badgeClass){
+  const l = $(listId); l.innerHTML='';
+  items.forEach((it,i)=>{
+    const b = itemBtn({ title:it.title, sub:it.sub, art:it.art, badge, badgeClass, letter: badge==='Radio'?'📻':'♪' });
+    b.onclick = () => { setActive(b); playQueue(items, i); };
+    l.appendChild(b);
+  });
+  show(groupId, items.length>0);
+}
+
+async function runSearch(q){
+  q = q.trim(); if(!q) return;
+  const my = ++searchId;
+  $('status').textContent = `Suche nach „${q}“ …`;
+  ['g-full','g-radio','g-prev'].forEach(g=>show(g,false));
+  let found = 0, failed = 0;
+  const tasks = [
+    searchArchive(q).then(r=>{ if(my!==searchId) return; renderFull(r); found+=r.length; }).catch(()=>failed++),
+    searchRadio(q).then(r=>{ if(my!==searchId) return; renderSimple('l-radio','g-radio',r,'Radio',''); found+=r.length; }).catch(()=>failed++),
+    searchPreviews(q).then(r=>{ if(my!==searchId) return; renderSimple('l-prev','g-prev',r,'30 Sek.','preview'); found+=r.length; }).catch(()=>failed++)
+  ];
+  await Promise.all(tasks);
+  if(my!==searchId) return;
+  if(found) $('status').textContent = `Ergebnisse für „${q}“. Tippe etwas an, um es abzuspielen.`;
+  else if(failed===3) $('status').textContent = 'Keine Verbindung zu den Musikquellen. Bitte Internet prüfen und nochmal suchen.';
+  else $('status').textContent = `Für „${q}“ nichts gefunden. Versuche den Bandnamen oder eine Musikrichtung wie Rock, Jazz oder Schlager.`;
+}
+
+/* ---------- Player ---------- */
+
+function setActive(btn){
+  if(activeBtn) activeBtn.classList.remove('playing');
+  activeBtn = btn; if(btn) btn.classList.add('playing');
+}
+async function playArchive(item, btn){
+  setActive(btn);
+  $('status').textContent = `Lade „${item.title}“ …`;
+  try{
+    const tracks = await archiveTracks(item);
+    if(!tracks.length){ $('status').textContent = 'Zu diesem Eintrag gibt es leider keine abspielbaren Stücke.'; return; }
+    $('status').textContent = `${tracks.length} Stücke aus „${item.title}“.`;
+    playQueue(tracks, 0);
+  }catch(e){
+    $('status').textContent = 'Konnte das Konzert nicht laden. Bitte nochmal antippen.';
+  }
+}
+function playQueue(list, i){ queue = list; play(i); }
+function play(i){
+  if(i<0 || i>=queue.length) return;
+  idx = i; const tr = queue[i];
+  $('player').classList.remove('idle');
+  $('p-title').textContent = tr.title;
+  $('p-sub').textContent = tr.kind==='preview' ? tr.sub+' · Hörprobe 30 Sek.' : (queue.length>1 && tr.kind==='full' ? `${tr.sub} · Stück ${i+1} von ${queue.length}` : tr.sub);
+  $('p-thumb').innerHTML = thumbHTML(tr.art, '♪');
+  audio.src = tr.src;
+  setIcon(ICON_LOAD);
+  audio.play().catch(()=>setIcon(ICON_PLAY));
+  updateButtons();
+  if('mediaSession' in navigator){
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: tr.title, artist: tr.sub, album: 'Haiku',
+      artwork: tr.art ? [{src:tr.art, sizes:'512x512'}] : [{src:'icon-512.png', sizes:'512x512', type:'image/png'}]
+    });
+  }
+}
+function setIcon(p){ $('i-play').innerHTML = p; }
+function updateButtons(){
+  const isRadio = queue[idx]?.kind==='radio';
+  $('b-play').disabled = idx<0;
+  $('b-prev').disabled = idx<=0;
+  $('b-next').disabled = idx<0 || idx>=queue.length-1;
+  $('seek').disabled = isRadio;
+  $('b-play').setAttribute('aria-label', audio.paused ? 'Abspielen' : 'Pause');
+}
+$('b-play').onclick = () => { if(idx<0) return; audio.paused ? audio.play().catch(()=>{}) : audio.pause(); };
+$('b-prev').onclick = () => { if(audio.currentTime>5 && queue[idx]?.kind!=='radio'){ audio.currentTime=0; } else play(idx-1); };
+$('b-next').onclick = () => play(idx+1);
+audio.addEventListener('playing', ()=>{ setIcon(ICON_PAUSE); updateButtons(); });
+audio.addEventListener('pause', ()=>{ setIcon(ICON_PLAY); updateButtons(); });
+audio.addEventListener('waiting', ()=>setIcon(ICON_LOAD));
+audio.addEventListener('ended', ()=>{ if(idx < queue.length-1) play(idx+1); else setIcon(ICON_PLAY); });
+audio.addEventListener('error', ()=>{
+  if(idx<0 || !audio.src) return;
+  $('status').textContent = `„${queue[idx].title}“ lässt sich gerade nicht abspielen.` + (idx<queue.length-1 && queue[idx].kind!=='radio' ? ' Nächstes Stück …' : '');
+  setIcon(ICON_PLAY);
+  if(idx<queue.length-1 && queue[idx].kind!=='radio') setTimeout(()=>play(idx+1), 800);
+});
+audio.addEventListener('timeupdate', ()=>{
+  const live = !isFinite(audio.duration);
+  $('p-cur').textContent = fmt(audio.currentTime);
+  $('p-dur').textContent = live ? 'Live' : fmt(audio.duration);
+  if(!live && !seeking) $('seek').value = audio.duration ? (audio.currentTime/audio.duration*100) : 0;
+});
+let seeking = false;
+$('seek').addEventListener('input', ()=>{ seeking = true; });
+$('seek').addEventListener('change', ()=>{ if(isFinite(audio.duration)) audio.currentTime = $('seek').value/100*audio.duration; seeking=false; });
+
+if('mediaSession' in navigator){
+  const ms = navigator.mediaSession;
+  ms.setActionHandler('play', ()=>audio.play());
+  ms.setActionHandler('pause', ()=>audio.pause());
+  ms.setActionHandler('previoustrack', ()=>$('b-prev').click());
+  ms.setActionHandler('nexttrack', ()=>play(idx+1));
+}
+
+/* ---------- Search wiring ---------- */
+$('f').addEventListener('submit', e=>{ e.preventDefault(); $('q').blur(); runSearch($('q').value); });
+document.querySelectorAll('.examples button').forEach(b=>b.onclick=()=>{ $('q').value=b.dataset.q; runSearch(b.dataset.q); });
+
+if('serviceWorker' in navigator && location.protocol==='https:'){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
