@@ -274,8 +274,21 @@ async function searchPreviews(q){
   const d = await jsonp('https://itunes.apple.com/search?media=music&entity=song&country=DE&limit=10&term='+encodeURIComponent(q));
   return (d.results||[]).filter(r=>safeHttps(r.previewUrl)).map(r=>({
     title:r.trackName, sub:r.artistName+(r.collectionName?' · '+r.collectionName:''),
-    src:r.previewUrl, art:safeHttps(r.artworkUrl100), kind:'preview'
+    src:r.previewUrl, art:safeHttps(r.artworkUrl100), kind:'preview', genre:r.primaryGenreName||''
   }));
+}
+
+// Turns the most common iTunes genre of the results into a radio tag.
+const GENRE_TAGS = {'klassik':'classical','klassische musik':'classical','hip-hop':'hip-hop','hip hop':'hip-hop','r&b':'rnb',
+  'elektronische musik':'electronic','electronic':'electronic','singer':'singer-songwriter','volksmusik':'folk','country':'country',
+  'heavy metal':'metal','hard rock':'hard rock','alternative':'alternative','dance':'dance','reggae':'reggae','blues':'blues','soul':'soul'};
+function genreOf(previews){
+  const count = {};
+  for(const p of previews){ if(p.genre) count[p.genre]=(count[p.genre]||0)+1; }
+  const top = Object.entries(count).sort((a,b)=>b[1]-a[1])[0]?.[0];
+  if(!top) return null;
+  const key = top.toLowerCase().split('/')[0].trim();
+  return { label: top, tag: GENRE_TAGS[key] || key };
 }
 
 /* ---------- Rendering ---------- */
@@ -320,10 +333,20 @@ async function runSearch(q){
   $('status').textContent = `Suche nach „${q}“ …`;
   ['g-full','g-radio','g-prev'].forEach(g=>show(g,false));
   let found = 0, failed = 0;
+  const previews = searchPreviews(q);
   const tasks = [
     searchArchive(q).then(r=>{ if(my!==searchId) return; renderFull(r); found+=r.length; }).catch(()=>failed++),
-    searchRadio(q).then(r=>{ if(my!==searchId) return; renderSimple('l-radio','g-radio',r,'Radio',''); found+=r.length; }).catch(()=>failed++),
-    searchPreviews(q).then(r=>{ if(my!==searchId) return; renderSimple('l-prev','g-prev',r,'30 Sek.','preview'); found+=r.length; }).catch(()=>failed++)
+    searchRadio(q).then(async r=>{
+      let hint = 'Internetradio, das zur Suche passt. Läuft ohne Ende.';
+      if(!r.length){
+        const g = genreOf(await previews.catch(()=>[]));
+        if(g){ r = await searchRadio(g.tag).catch(()=>[]); hint = `Kein Sender nur für „${q}“, aber diese spielen ${g.label}. Läuft ohne Ende.`; }
+      }
+      if(my!==searchId) return;
+      $('g-radio').querySelector('.hint').textContent = hint;
+      renderSimple('l-radio','g-radio',r,'Radio',''); found+=r.length;
+    }).catch(()=>failed++),
+    previews.then(r=>{ if(my!==searchId) return; renderSimple('l-prev','g-prev',r,'30 Sek.','preview'); found+=r.length; }).catch(()=>failed++)
   ];
   await Promise.all(tasks);
   if(my!==searchId) return;

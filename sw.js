@@ -1,5 +1,5 @@
 // Keeps the app shell available offline. Music itself always streams live.
-const CACHE = 'haiku-v1';
+const CACHE = 'haiku-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
